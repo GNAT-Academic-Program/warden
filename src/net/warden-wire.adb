@@ -69,6 +69,9 @@ is
    begin
       Connected := False;
       Accept_Socket (Listener, Client, Peer);
+      Set_Socket_Option
+        (Client, Socket_Level,
+         (Receive_Timeout, 1.0));
       Create_Socket (Controller);
       Connect_Socket
         (Controller,
@@ -85,27 +88,49 @@ is
    -- Read_Request --
    ------------------
 
-   procedure Read_Request
+      procedure Read_Request
      (Data   : out Chunk;
       Length : out Natural;
       Alive  : out Boolean)
    is
-      Buffer : Stream_Element_Array (1 .. Max_Read);
-      Last   : Stream_Element_Offset;
+      Buffer   : Stream_Element_Array (1 .. Max_Read);
+      Last     : Stream_Element_Offset;
+      Total    : Natural := 0;
+      Expected : Natural := 0;
    begin
       Data := (others => 0);
       Length := 0;
       Alive := False;
 
-      Receive_Socket (Client, Buffer, Last);
+      loop
+         Receive_Socket
+           (Client, Buffer (1 .. Stream_Element_Offset
+              (Max_Read - Total)), Last);
 
-      if Last >= Buffer'First then
+         exit when Last < Buffer'First;
+
          for I in Buffer'First .. Last loop
-            Data (Natural (I - Buffer'First)) := Byte (Buffer (I));
+            Data (Total + Natural (I - Buffer'First)) :=
+              Byte (Buffer (I));
          end loop;
-         Length := Natural (Last - Buffer'First + 1);
-         Alive := True;
-      end if;
+
+         Total := Total + Natural (Last - Buffer'First + 1);
+
+         if Total >= 6 and then Expected = 0 then
+            Expected :=
+              6 + Natural (Data (4)) * 256
+                + Natural (Data (5));
+
+            exit when Expected > Max_Read;
+         end if;
+
+         exit when Expected > 0 and then Total >= Expected;
+         exit when Total = Max_Read;
+      end loop;
+
+      Length := Total;
+      Alive := Total > 0;
+
    exception
       when Socket_Error =>
          Length := 0;
