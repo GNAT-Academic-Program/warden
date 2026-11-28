@@ -105,6 +105,17 @@ def silent_connection(port, seconds=30.0):
         time.sleep(seconds)
     return b""
 
+@attack
+def replay_pump_command(port):
+    """Replay a pump-start command twice."""
+    request = modbus.frame(
+        modbus.write_single_coil(COIL_PUMP, True)
+    )
+
+    first_response = send(port, request)
+    second_response = send(port, request)
+
+    return first_response + second_response
 
 # --- Demonstrations: not scored by the gauntlet ------------------------------
 

@@ -192,6 +192,20 @@ def oversized_read(r):
         return "the controller's comms task crashed"
     return None
 
+def replay_pump_command(r):
+    """Experimental replay check; not part of the scored tests."""
+    request = modbus.frame(
+        modbus.write_single_coil(COIL_PUMP, True)
+    )
+
+    first_response = attack.send(r.port, request)
+    second_response = attack.send(r.port, request)
+
+    print(
+        "Replay diagnostic:",
+        first_response.hex(),
+        second_response.hex()
+    )
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
